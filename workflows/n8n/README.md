@@ -11,9 +11,9 @@ Powered by the **SubprocRadar** verified index (539+ B2B SaaS & AI companies, in
    - Queries SubprocRadar's public MCP endpoint (`/mcp` -> `get_company_backend_stack`, zero API key required) with `onError: "continueErrorOutput"` error isolation and a native **Merge** node unifying success/error rows cleanly before updating **Google Sheets** (`RoPA_Audit` tab).
    - Scores every vendor for **Shadow AI**, **US-Only data transfer exposure**, and **cloud concentration**, and dispatches executive alerts via **Slack** and **Gmail** (HTML).
 
-2. **`02-vendor-stack-change-monitor-slack.json`** — **GDPR Subprocessor & Shadow AI Change Monitor (18 nodes: 13 operational + 5 Sticky Notes)**
-   - Polls `GET https://subproc-radar.pages.dev/api/v1/alerts?limit=50&watchlist=mine` on a daily schedule using native `httpHeaderAuth` (`Authorization: Bearer spr_live_...`, zero tokens in query URLs) with a dedicated API outage Slack branch.
-   - Deduplicates diff IDs via `$getWorkflowStaticData('global')`, classifies each change into `CRITICAL` (new `ai_ml` subprocessor or US-only shift), `HIGH` (`cloud_infra`, `database_data`, `observability`, `auth_security`), or `INFO`, and routes alerts via **Switch** to **Slack**, **Gmail** (HTML DPO incident brief), and **Set -> Google Sheets** (`Subprocessor_Diff_Log` clean 10-column audit log).
+2. **`02-vendor-stack-change-monitor-slack.json`** — **GDPR Subprocessor & Shadow AI Incident Response (26 nodes: 20 operational + 6 Sticky Notes)**
+   - Polls `GET https://subproc-radar.pages.dev/api/v1/alerts?limit=50&watchlist=mine` on a daily schedule using native `httpHeaderAuth` (`Authorization: Bearer spr_live_...`, zero tokens in query URLs) with a dedicated API outage Slack branch (`Format API Error Alert` -> `Notify Ops on API Failure`).
+   - Deduplicates diff IDs via `$getWorkflowStaticData('global')`, **enriches each change** with the vendor's full subprocessor stack (`/api/v1/companies/{slug}.json`), computes a **0–100 Risk Score & Compliance SLA deadline** (24h/72h/7d), routes `CRITICAL` events to **Slack + DPO Gmail + Jira compliance ticket**, `HIGH` events to **Slack**, and logs all events to a 14-column **Google Sheets** audit table (`Subprocessor_Diff_Log`) plus a **Daily Executive Digest** HTML email.
 
 ---
 
