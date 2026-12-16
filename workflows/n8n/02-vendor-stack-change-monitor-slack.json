@@ -1,10 +1,10 @@
 {
-  "name": "SubprocRadar: GDPR Subprocessor & Shadow AI Change Monitor (Slack + Gmail + Sheets)",
+  "name": "SubprocRadar: GDPR Subprocessor & Shadow AI Incident Response (Slack + Gmail + Jira + Sheets)",
   "nodes": [
     {
       "parameters": {
-        "content": "## SubprocRadar — Subprocessor & Shadow AI Change Monitor\n\nPolls your personal SubprocRadar Watchlist feed (`/api/v1/alerts?limit=50&watchlist=mine`) daily, deduplicates diff IDs with workflow static data, classifies each change by **GDPR / Shadow AI severity**, and routes alerts to **Slack**, **Gmail**, and a **Google Sheets** audit log.\n\n### Setup Steps\n1. **HTTP Header Auth** on **Fetch Watchlist Alerts**:\n   - **Name:** `Authorization`\n   - **Value:** `Bearer spr_live_YOUR_API_KEY` (get one at `https://subproc-radar.pages.dev/watchlist/`)\n   - *Never place API tokens in query URLs.*\n2. **Slack OAuth2, Gmail OAuth2 & Google Sheets OAuth2:** Connect credentials, choose your Slack channel ID, set the DPO email address, and select your spreadsheet.\n   - Output tab `Subprocessor_Diff_Log` header row (10 columns): `detected_at`, `event_id`, `severity`, `company_name`, `company_slug`, `event_type`, `vendor`, `vendor_category`, `reason`, `source_url`\n3. Click **Test workflow** or activate **Daily Stack Radar Schedule** (08:00 UTC).",
-        "height": 720,
+        "content": "## SubprocRadar — GDPR & Shadow AI Incident Response\n\nPolls your SubprocRadar Watchlist (`/api/v1/alerts?limit=50&watchlist=mine`), deduplicates events with workflow static data, **enriches each change with the vendor's full subprocessor stack** (`/api/v1/companies/{slug}.json`), computes a **0–100 Risk Score & Compliance SLA deadline**, and orchestrates:\n- **CRITICAL:** Slack alert + DPO Gmail incident brief + **Jira compliance ticket**\n- **HIGH:** Slack engineering alert\n- **ALL EVENTS:** 14-column **Google Sheets** audit log + **Executive Daily Digest** email\n\n### Setup Steps\n1. **HTTP Header Auth** on **Fetch Watchlist Alerts**:\n   - **Name:** `Authorization` | **Value:** `Bearer spr_live_...` (from `https://subproc-radar.pages.dev/watchlist/`)\n2. **Slack, Gmail, Jira & Google Sheets OAuth2:** Connect credentials, pick Slack channel & Jira project/issue type, set DPO email, and select your spreadsheet (`Subprocessor_Diff_Log` tab, 14 columns: `detected_at`, `event_id`, `severity`, `risk_score`, `sla_deadline_utc`, `company_name`, `company_slug`, `event_type`, `vendor`, `vendor_category`, `total_subprocessors`, `ai_vendor_count`, `reason`, `source_url`).\n3. Click **Test workflow** or activate **Daily Stack Radar Schedule** (08:00 UTC).",
+        "height": 900,
         "width": 500,
         "color": 7
       },
@@ -13,72 +13,88 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -540,
-        120
+        -560,
+        100
       ]
     },
     {
       "parameters": {
-        "content": "### 1. Scheduled Poll & Header Auth\nCalls `GET /api/v1/alerts?limit=50&watchlist=mine` using native `httpHeaderAuth` (`Authorization: Bearer`). Uses `onError: continueErrorOutput` to alert Ops on HTTP/auth failures.",
-        "height": 600,
-        "width": 640,
+        "content": "### 1. Poll Watchlist & Deduplicate\nPolls `/api/v1/alerts?limit=50&watchlist=mine` with `httpHeaderAuth` and deduplicates event IDs via `$getWorkflowStaticData('global')`.",
+        "height": 620,
+        "width": 940,
         "color": 4
       },
       "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0002",
-      "name": "Sticky Note — 1. Poll & Error Handling",
+      "name": "Sticky Note — 1. Poll & Deduplicate",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
         0,
-        120
+        100
       ]
     },
     {
       "parameters": {
-        "content": "### 2. Deduplication & GDPR/AI Severity Classifier\nStores seen diff IDs in `$getWorkflowStaticData('global')` *(persists on active/scheduled runs; manual test runs stay repeatable)*:\n- `CRITICAL`: New `ai_ml` subprocessor or US-only region shift\n- `HIGH`: `cloud_infra`, `database_data`, `observability`, `auth_security`\n- `INFO`: Standard subprocessor update",
-        "height": 520,
+        "content": "### 2. Enrich Full Vendor Stack & Compute SLA\nFetches `/api/v1/companies/{slug}.json` for live context (`total_subprocessors`, `ai_vendor_count`, `eu_capable_ratio`) and scores GDPR/AI risk (0–100) + SLA deadline.",
+        "height": 620,
         "width": 620,
         "color": 5
       },
       "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0003",
-      "name": "Sticky Note — 2. Deduplicate & Classify",
+      "name": "Sticky Note — 2. Enrich & Score SLA",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        680,
-        120
+        980,
+        100
       ]
     },
     {
       "parameters": {
-        "content": "### 3. Severity-Based Multi-Channel Routing\nRoutes `CRITICAL` events to Slack + DPO Gmail incident email, `HIGH` events to Slack, and `INFO` events through `Prepare Clean Audit Row` (Set) into Google Sheets (zero raw HTML or Slack markup in your sheet).",
-        "height": 1000,
-        "width": 1120,
+        "content": "### 3. Severity-Based Incident Routing & Jira Ticketing\nRoutes `CRITICAL` (Shadow AI / US-Only transfer) to Slack + DPO Gmail + Jira ticket, and `HIGH` core infrastructure changes to Slack.",
+        "height": 820,
+        "width": 1040,
         "color": 6
       },
       "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0004",
-      "name": "Sticky Note — 3. Multi-Channel Routing",
+      "name": "Sticky Note — 3. Incident Routing & Jira",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1340,
-        120
+        1640,
+        100
       ]
     },
     {
       "parameters": {
-        "content": "### 4. Error Fallback Branch\nCatches 401/429/5xx responses from `/api/v1/alerts` and notifies Ops in Slack so monitoring outages never go silent.",
-        "height": 380,
-        "width": 620,
-        "color": 3
+        "content": "### 4. Compliance Audit Log & Executive Daily Digest\nSanitizes all verified events into a 14-column Google Sheets log and aggregates a single HTML executive summary email.",
+        "height": 620,
+        "width": 1040,
+        "color": 2
       },
       "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0005",
-      "name": "Sticky Note — 4. API Outage Fallback",
+      "name": "Sticky Note — 4. Audit Log & Digest",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        680,
-        680
+        1640,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 5. API Outage & Empty-Run Guard\nCatches HTTP errors from both API nodes (`continueErrorOutput`) to alert Ops in Slack, and cleanly exits when zero new diffs exist.",
+        "height": 460,
+        "width": 1600,
+        "color": 3
+      },
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0006",
+      "name": "Sticky Note — 5. Error & No-Op Guard",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        760
       ]
     },
     {
@@ -137,20 +153,20 @@
       "typeVersion": 4.2,
       "onError": "continueErrorOutput",
       "position": [
-        380,
+        320,
         420
       ]
     },
     {
       "parameters": {
-        "jsCode": "const payload = $input.first().json || {};\nconst events = Array.isArray(payload.events) ? payload.events : (Array.isArray(payload.alerts) ? payload.alerts : []);\n\nconst staticData = $getWorkflowStaticData('global');\nconst seenIds = new Set(Array.isArray(staticData.seenEventIds) ? staticData.seenEventIds : []);\n\nconst unseen = events.filter((ev) => ev && ev.id && !seenIds.has(ev.id));\nif (unseen.length === 0) {\n  return [{ json: { has_new_events: false } }];\n}\n\nfor (const ev of unseen) {\n  seenIds.add(ev.id);\n}\nstaticData.seenEventIds = Array.from(seenIds).slice(-1000);\n\nreturn unseen.map((ev) => {\n  const category = String(ev.vendor_category || ev.category || 'other_b2b').trim().toLowerCase();\n  const eventType = String(ev.event_type || 'VENDOR_ADDED').trim().toUpperCase();\n  const company = ev.company_name || ev.company_slug || 'Unknown SaaS';\n  const vendor = ev.vendor_display_name || ev.canonical_vendor_id || ev.vendor_key || 'Unknown Vendor';\n  const currentVal = String(ev.current_value || '');\n  const previousVal = String(ev.previous_value || '');\n\n  let severity = 'INFO';\n  let reason = 'Standard subprocessor update';\n  if (category === 'ai_ml' && eventType === 'VENDOR_ADDED') {\n    severity = 'CRITICAL';\n    reason = 'New AI/LLM subprocessor disclosed (Shadow AI / GDPR Art. 28 review required)';\n  } else if (eventType === 'LOCATION_CHANGED' && /US/i.test(currentVal) && !/EU/i.test(currentVal)) {\n    severity = 'CRITICAL';\n    reason = 'Data residency shifted to US-Only (SCCs / Transfer Impact Assessment required)';\n  } else if (['cloud_infra', 'database_data', 'observability', 'auth_security'].includes(category)) {\n    severity = 'HIGH';\n    reason = 'Core infrastructure subprocessor change';\n  }\n\n  const profileUrl = `https://subproc-radar.pages.dev/companies/${ev.company_slug || ''}/`;\n  const slackText = [\n    `*[SubprocRadar ${severity}]* ${eventType}: *${company}* -> *${vendor}*`,\n    `Reason: ${reason}`,\n    `Category: \\`${category}\\` | Detected: ${ev.detected_at || new Date().toISOString()}`,\n    currentVal ? `Current: ${currentVal}` : null,\n    previousVal ? `Previous: ${previousVal}` : null,\n    `Profile: ${profileUrl}`,\n    ev.source_url ? `Evidence Source: ${ev.source_url}` : null\n  ].filter(Boolean).join('\\n');\n\n  const emailHtml = `<h3>[${severity}] Subprocessor Change: ${company} (${eventType})</h3>` +\n    `<p><strong>Vendor:</strong> ${vendor} (${category})</p>` +\n    `<p><strong>Compliance Trigger:</strong> ${reason}</p>` +\n    (currentVal ? `<p><strong>Current:</strong> ${currentVal}</p>` : '') +\n    (previousVal ? `<p><strong>Previous:</strong> ${previousVal}</p>` : '') +\n    `<p><a href=\"${profileUrl}\">Open SubprocRadar Evidence Profile</a></p>`;\n\n  return {\n    json: {\n      has_new_events: true,\n      id: ev.id,\n      severity,\n      reason,\n      company_slug: ev.company_slug || '',\n      company_name: company,\n      vendor,\n      vendor_category: category,\n      event_type: eventType,\n      detected_at: ev.detected_at || new Date().toISOString(),\n      source_url: ev.source_url || profileUrl,\n      slack_text: slackText,\n      email_subject: `[SubprocRadar ${severity}] ${company} ${eventType}: ${vendor}`,\n      email_html: emailHtml\n    }\n  };\n});"
+        "jsCode": "const payload = $input.first().json || {};\nconst events = Array.isArray(payload.events) ? payload.events : (Array.isArray(payload.alerts) ? payload.alerts : []);\n\nconst staticData = $getWorkflowStaticData('global');\nconst seenIds = new Set(Array.isArray(staticData.seenEventIds) ? staticData.seenEventIds : []);\n\nconst unseen = events.filter((ev) => ev && ev.id && !seenIds.has(ev.id));\nif (unseen.length === 0) {\n  return [{ json: { has_new_events: false } }];\n}\n\nfor (const ev of unseen) {\n  seenIds.add(ev.id);\n}\nstaticData.seenEventIds = Array.from(seenIds).slice(-1000);\n\nreturn unseen.map((ev) => {\n  const category = String(ev.vendor_category || ev.category || 'other_b2b').trim().toLowerCase();\n  const eventType = String(ev.event_type || 'VENDOR_ADDED').trim().toUpperCase();\n  const company = ev.company_name || ev.company_slug || 'Unknown SaaS';\n  const vendor = ev.vendor_display_name || ev.canonical_vendor_id || ev.vendor_key || 'Unknown Vendor';\n  const currentVal = String(ev.current_value || '');\n  const previousVal = String(ev.previous_value || '');\n\n  let severity = 'INFO';\n  let reason = 'Standard subprocessor update';\n  if (category === 'ai_ml' && eventType === 'VENDOR_ADDED') {\n    severity = 'CRITICAL';\n    reason = 'New AI/LLM subprocessor disclosed (Shadow AI / GDPR Art. 28 review required)';\n  } else if (eventType === 'LOCATION_CHANGED' && /US/i.test(currentVal) && !/EU/i.test(currentVal)) {\n    severity = 'CRITICAL';\n    reason = 'Data residency shifted to US-Only (SCCs / Transfer Impact Assessment required)';\n  } else if (['cloud_infra', 'database_data', 'observability', 'auth_security'].includes(category)) {\n    severity = 'HIGH';\n    reason = 'Core infrastructure subprocessor change';\n  }\n\n  return {\n    json: {\n      has_new_events: true,\n      id: ev.id,\n      severity,\n      reason,\n      company_slug: ev.company_slug || '',\n      company_name: company,\n      vendor,\n      vendor_category: category,\n      event_type: eventType,\n      current_value: currentVal,\n      previous_value: previousVal,\n      detected_at: ev.detected_at || new Date().toISOString(),\n      source_url: ev.source_url || `https://subproc-radar.pages.dev/companies/${ev.company_slug || ''}/`\n    }\n  };\n});"
       },
       "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0013",
       "name": "Deduplicate & Classify GDPR/AI Severity",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        760,
+        580,
         420
       ]
     },
@@ -183,7 +199,48 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
       "position": [
-        1060,
+        800,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://subproc-radar.pages.dev/api/v1/companies/{{ $json.company_slug }}.json",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0015",
+      "name": "Fetch Full Company Stack (SubprocRadar API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueErrorOutput",
+      "position": [
+        1040,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst prevItems = $('Has New Unseen Events?').all();\n\nreturn items.map((item, idx) => {\n  const ev = (prevItems[idx] && prevItems[idx].json) ? prevItems[idx].json : {};\n  const stack = item.json || {};\n  const companyInfo = stack.company || {};\n  const subprocessors = Array.isArray(stack.subprocessors) ? stack.subprocessors : [];\n\n  const totalSubs = Number(companyInfo.vendor_count ?? subprocessors.length ?? 0);\n  const aiCount = Number(companyInfo.ai_vendor_count ?? subprocessors.filter((s) => s.normalized_category === 'ai_ml').length ?? 0);\n  const euCapable = subprocessors.filter((s) => s.region_group === 'EU' || s.region_group === 'US_EU').length;\n  const euCapableRatio = totalSubs > 0 ? Number((euCapable / totalSubs).toFixed(2)) : 0;\n\n  const severity = String(ev.severity || 'INFO');\n  let baseScore = severity === 'CRITICAL' ? 82 : severity === 'HIGH' ? 58 : 24;\n  if (aiCount >= 3) baseScore += 8;\n  if (euCapableRatio < 0.2 && totalSubs > 0) baseScore += 6;\n  const riskScore = Math.min(100, baseScore);\n\n  const slaHours = severity === 'CRITICAL' ? 24 : severity === 'HIGH' ? 72 : 168;\n  const slaDeadline = new Date(Date.now() + slaHours * 3600 * 1000).toISOString();\n  const remediationAction = severity === 'CRITICAL'\n    ? 'Open DPO/TIA review & verify SCCs within 24h'\n    : severity === 'HIGH'\n      ? 'Review infrastructure DPA & security posture within 72h'\n      : 'Log in RoPA register during weekly review';\n\n  const company = ev.company_name || companyInfo.name || ev.company_slug || 'Unknown SaaS';\n  const vendor = ev.vendor || 'Unknown Vendor';\n  const category = ev.vendor_category || 'other_b2b';\n  const eventType = ev.event_type || 'VENDOR_ADDED';\n  const profileUrl = `https://subproc-radar.pages.dev/companies/${ev.company_slug || ''}/`;\n\n  const slackText = [\n    `*[SubprocRadar ${severity} | Score ${riskScore}/100]* ${eventType}: *${company}* -> *${vendor}*`,\n    `Reason: ${ev.reason || ''}`,\n    `Stack Context: ${totalSubs} subprocessors (${aiCount} AI/LLM, ${Math.round(euCapableRatio * 100)}% EU-capable)`,\n    `SLA: ${remediationAction} (by ${slaDeadline.slice(0, 10)})`,\n    `Profile: ${profileUrl}`\n  ].join('\\n');\n\n  const emailSubject = `[SubprocRadar ${severity} | ${riskScore}/100] ${company} ${eventType}: ${vendor}`;\n  const emailHtml = `<h3>[${severity}] Subprocessor Change: ${company} (${eventType})</h3>` +\n    `<p><strong>Risk Score:</strong> ${riskScore}/100 &bull; <strong>SLA Deadline:</strong> ${slaDeadline.slice(0, 10)}</p>` +\n    `<p><strong>Vendor:</strong> ${vendor} (${category})</p>` +\n    `<p><strong>Stack Context:</strong> ${totalSubs} total subprocessors, ${aiCount} AI/LLM vendors, ${Math.round(euCapableRatio * 100)}% EU-capable</p>` +\n    `<p><strong>Required Action:</strong> ${remediationAction}</p>` +\n    `<p><a href=\"${profileUrl}\">Open SubprocRadar Evidence Profile</a></p>`;\n\n  const jiraSummary = `[TPRM ${severity}] ${company} ${eventType}: ${vendor} (Score ${riskScore}/100)`;\n  const jiraDescription = `Automated SubprocRadar GDPR/AI Incident\\n\\nCompany: ${company} (${ev.company_slug || ''})\\nEvent: ${eventType} -> ${vendor} (${category})\\nRisk Score: ${riskScore}/100\\nSLA Deadline: ${slaDeadline}\\nStack Context: ${totalSubs} subprocessors, ${aiCount} AI/LLM\\nAction: ${remediationAction}\\nEvidence: ${ev.source_url || profileUrl}`;\n\n  return {\n    json: {\n      ...ev,\n      risk_score: riskScore,\n      sla_deadline_utc: slaDeadline,\n      total_subprocessors: totalSubs,\n      ai_vendor_count: aiCount,\n      eu_capable_ratio: euCapableRatio,\n      remediation_action: remediationAction,\n      slack_text: slackText,\n      email_subject: emailSubject,\n      email_html: emailHtml,\n      jira_summary: jiraSummary,\n      jira_description: jiraDescription\n    }\n  };\n});"
+      },
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0016",
+      "name": "Compute Risk Score & SLA Deadline",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
         420
       ]
     },
@@ -247,13 +304,13 @@
           "outputKey": "INFO"
         }
       },
-      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0016",
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0017",
       "name": "Route by Compliance Severity",
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1420,
-        560
+        1700,
+        460
       ]
     },
     {
@@ -267,13 +324,13 @@
         "text": "={{ $json.slack_text }}",
         "otherOptions": {}
       },
-      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0017",
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0018",
       "name": "Send Critical AI/GDPR Alert (Slack)",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        1760,
-        320
+        2040,
+        300
       ]
     },
     {
@@ -286,13 +343,41 @@
         "message": "={{ $json.email_html }}",
         "options": {}
       },
-      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0018",
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0019",
       "name": "Send DPO Incident Email (Gmail)",
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.1,
       "position": [
-        1760,
-        520
+        2040,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "issue",
+        "operation": "create",
+        "project": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "issueType": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "summary": "={{ $json.jira_summary }}",
+        "additionalFields": {
+          "description": "={{ $json.jira_description }}"
+        }
+      },
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0020",
+      "name": "Create Compliance Incident Ticket (Jira)",
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        2360,
+        300
       ]
     },
     {
@@ -306,13 +391,13 @@
         "text": "={{ $json.slack_text }}",
         "otherOptions": {}
       },
-      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0019",
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0021",
       "name": "Send High-Priority Stack Alert (Slack)",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        1760,
-        720
+        2040,
+        700
       ]
     },
     {
@@ -322,77 +407,100 @@
         "assignments": {
           "assignments": [
             {
-              "id": "e8a2b4c6-1d35-4f79-a012-4c6e8f1a0001",
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0010",
               "name": "detected_at",
               "value": "={{ $json.detected_at }}",
               "type": "string"
             },
             {
-              "id": "e8a2b4c6-1d35-4f79-a012-4c6e8f1a0002",
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0011",
               "name": "event_id",
               "value": "={{ $json.id }}",
               "type": "string"
             },
             {
-              "id": "e8a2b4c6-1d35-4f79-a012-4c6e8f1a0003",
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0012",
               "name": "severity",
               "value": "={{ $json.severity }}",
               "type": "string"
             },
             {
-              "id": "e8a2b4c6-1d35-4f79-a012-4c6e8f1a0004",
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0013",
+              "name": "risk_score",
+              "value": "={{ $json.risk_score }}",
+              "type": "number"
+            },
+            {
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0014",
+              "name": "sla_deadline_utc",
+              "value": "={{ $json.sla_deadline_utc }}",
+              "type": "string"
+            },
+            {
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0015",
               "name": "company_name",
               "value": "={{ $json.company_name }}",
               "type": "string"
             },
             {
-              "id": "e8a2b4c6-1d35-4f79-a012-4c6e8f1a0005",
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0016",
               "name": "company_slug",
               "value": "={{ $json.company_slug }}",
               "type": "string"
             },
             {
-              "id": "e8a2b4c6-1d35-4f79-a012-4c6e8f1a0006",
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0017",
               "name": "event_type",
               "value": "={{ $json.event_type }}",
               "type": "string"
             },
             {
-              "id": "e8a2b4c6-1d35-4f79-a012-4c6e8f1a0007",
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0018",
               "name": "vendor",
               "value": "={{ $json.vendor }}",
               "type": "string"
             },
             {
-              "id": "e8a2b4c6-1d35-4f79-a012-4c6e8f1a0008",
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0019",
               "name": "vendor_category",
               "value": "={{ $json.vendor_category }}",
               "type": "string"
             },
             {
-              "id": "e8a2b4c6-1d35-4f79-a012-4c6e8f1a0009",
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0020",
+              "name": "total_subprocessors",
+              "value": "={{ $json.total_subprocessors }}",
+              "type": "number"
+            },
+            {
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0021",
+              "name": "ai_vendor_count",
+              "value": "={{ $json.ai_vendor_count }}",
+              "type": "number"
+            },
+            {
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0022",
               "name": "reason",
               "value": "={{ $json.reason }}",
               "type": "string"
             },
             {
-              "id": "e8a2b4c6-1d35-4f79-a012-4c6e8f1a0010",
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0023",
               "name": "source_url",
               "value": "={{ $json.source_url }}",
               "type": "string"
             }
           ]
         },
-        "includeOtherFields": false,
         "options": {}
       },
-      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0023",
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0022",
       "name": "Prepare Clean Audit Row",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1760,
-        920
+        1720,
+        1180
       ]
     },
     {
@@ -409,30 +517,110 @@
           "mode": "name"
         },
         "columns": {
-          "mappingMode": "autoMapInputData"
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
         },
         "options": {}
       },
-      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0020",
-      "name": "Log Standard Diff to Audit Sheet (Google Sheets)",
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0023",
+      "name": "Append to Compliance Audit Log (Google Sheets)",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.5,
       "position": [
-        2120,
-        920
+        2020,
+        1180
       ]
     },
     {
       "parameters": {
-        "jsCode": "const err = $input.first().json || {};\nconst msg = err.error?.message || err.message || 'SubprocRadar /api/v1/alerts request failed';\nreturn [{\n  json: {\n    slack_error_text: `*[SubprocRadar Monitor Outage]* Failed to poll \\`/api/v1/alerts?limit=50&watchlist=mine\\`. Check your \\`Authorization: Bearer spr_live_...\\` HTTP Header Auth credential or service status.\\nError: ${String(msg).slice(0, 200)}`\n  }\n}];"
+        "jsCode": "const rows = $input.all().map((i) => i.json).filter((r) => r && r.id);\nif (rows.length === 0) {\n  return [{ json: { send_digest: false } }];\n}\n\nconst criticalCount = rows.filter((r) => r.severity === 'CRITICAL').length;\nconst highCount = rows.filter((r) => r.severity === 'HIGH').length;\nconst infoCount = rows.length - criticalCount - highCount;\n\nconst tableRows = rows.slice(0, 25).map((r) =>\n  `<tr><td>${r.severity} (${r.risk_score}/100)</td><td>${r.company_name}</td><td>${r.event_type}</td><td>${r.vendor}</td><td>${String(r.sla_deadline_utc || '').slice(0, 10)}</td></tr>`\n).join('');\n\nconst digestHtml = `<h2>SubprocRadar Daily Watchlist Digest (${rows.length} changes)</h2>` +\n  `<p><strong>CRITICAL:</strong> ${criticalCount} &bull; <strong>HIGH:</strong> ${highCount} &bull; <strong>INFO:</strong> ${infoCount}</p>` +\n  `<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\"><thead><tr><th>Severity</th><th>Company</th><th>Event</th><th>Vendor</th><th>SLA</th></tr></thead><tbody>${tableRows}</tbody></table>` +\n  `<p><a href=\"https://subproc-radar.pages.dev/watchlist/\">Open SubprocRadar Watchlist</a></p>`;\n\nreturn [{\n  json: {\n    send_digest: true,\n    digest_subject: `[SubprocRadar Digest] ${rows.length} Vendor Stack Changes (${criticalCount} Critical, ${highCount} High)`,\n    digest_html: digestHtml\n  }\n}];"
       },
-      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0021",
-      "name": "Format API Outage Notice",
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0024",
+      "name": "Build Executive Daily Digest",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        760,
-        860
+        1720,
+        1380
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0030",
+              "leftValue": "={{ $json.send_digest }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0025",
+      "name": "Has Digest Items?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2020,
+        1380
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "",
+        "subject": "={{ $json.digest_subject }}",
+        "emailType": "html",
+        "message": "={{ $json.digest_html }}",
+        "options": {}
+      },
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0026",
+      "name": "Send Daily Executive Digest (Gmail)",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2320,
+        1380
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d2f1a8c3-9e42-4b67-8a19-3c5d7e9f0040",
+              "name": "error_alert_text",
+              "value": "={{ '*[SubprocRadar Monitor Error]* Failed calling SubprocRadar API: ' + ($json.error?.message || $json.message || 'Check HTTP Header Auth credential / endpoint status') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0027",
+      "name": "Format API Error Alert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        420,
+        1000
       ]
     },
     {
@@ -443,16 +631,27 @@
           "value": "",
           "mode": "id"
         },
-        "text": "={{ $json.slack_error_text }}",
+        "text": "={{ $json.error_alert_text }}",
         "otherOptions": {}
       },
-      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0022",
-      "name": "Notify Ops on API Error (Slack)",
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0028",
+      "name": "Notify Ops on API Failure (Slack)",
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
+        740,
+        1000
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "c4e9a1f2-3b7d-48c6-9a14-5d2e8f7b0029",
+      "name": "No New Events (No-Op)",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
         1060,
-        860
+        1000
       ]
     }
   ],
@@ -490,18 +689,7 @@
         ],
         [
           {
-            "node": "Format API Outage Notice",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Format API Outage Notice": {
-      "main": [
-        [
-          {
-            "node": "Notify Ops on API Error (Slack)",
+            "node": "Format API Error Alert",
             "type": "main",
             "index": 0
           }
@@ -523,7 +711,53 @@
       "main": [
         [
           {
+            "node": "Fetch Full Company Stack (SubprocRadar API)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No New Events (No-Op)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Full Company Stack (SubprocRadar API)": {
+      "main": [
+        [
+          {
+            "node": "Compute Risk Score & SLA Deadline",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format API Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Risk Score & SLA Deadline": {
+      "main": [
+        [
+          {
             "node": "Route by Compliance Severity",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Clean Audit Row",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Build Executive Daily Digest",
             "type": "main",
             "index": 0
           }
@@ -542,6 +776,11 @@
             "node": "Send DPO Incident Email (Gmail)",
             "type": "main",
             "index": 0
+          },
+          {
+            "node": "Create Compliance Incident Ticket (Jira)",
+            "type": "main",
+            "index": 0
           }
         ],
         [
@@ -551,20 +790,48 @@
             "index": 0
           }
         ],
-        [
-          {
-            "node": "Prepare Clean Audit Row",
-            "type": "main",
-            "index": 0
-          }
-        ]
+        []
       ]
     },
     "Prepare Clean Audit Row": {
       "main": [
         [
           {
-            "node": "Log Standard Diff to Audit Sheet (Google Sheets)",
+            "node": "Append to Compliance Audit Log (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Executive Daily Digest": {
+      "main": [
+        [
+          {
+            "node": "Has Digest Items?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Digest Items?": {
+      "main": [
+        [
+          {
+            "node": "Send Daily Executive Digest (Gmail)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Format API Error Alert": {
+      "main": [
+        [
+          {
+            "node": "Notify Ops on API Failure (Slack)",
             "type": "main",
             "index": 0
           }
@@ -572,21 +839,9 @@
       ]
     }
   },
+  "pinData": {},
   "settings": {
     "executionOrder": "v1"
   },
-  "tags": [
-    {
-      "name": "SubprocRadar"
-    },
-    {
-      "name": "GDPR"
-    },
-    {
-      "name": "Shadow AI"
-    },
-    {
-      "name": "SecOps"
-    }
-  ]
+  "meta": {}
 }
