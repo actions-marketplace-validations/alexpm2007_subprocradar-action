@@ -15,6 +15,12 @@ Powered by the **SubprocRadar** verified index (539+ B2B SaaS & AI companies, in
    - Polls `GET https://subproc-radar.pages.dev/api/v1/alerts?limit=50&watchlist=mine` on a daily schedule using native `httpHeaderAuth` (`Authorization: Bearer spr_live_...`, zero tokens in query URLs) with a dedicated API outage Slack branch (`Format API Error Alert` -> `Notify Ops on API Failure`).
    - Deduplicates diff IDs via `$getWorkflowStaticData('global')`, **enriches each change** with the vendor's full subprocessor stack (`/api/v1/companies/{slug}.json`), computes a **0–100 Risk Score & Compliance SLA deadline** (24h/72h/7d), routes `CRITICAL` events to **Slack + DPO Gmail + Jira compliance ticket**, `HIGH` events to **Slack**, and logs all events to a 14-column **Google Sheets** audit table (`Subprocessor_Diff_Log`) plus a **Daily Executive Digest** HTML email.
 
+3. **`03-pre-purchase-saas-ai-act-due-diligence-gate.json`** — **Pre-Purchase SaaS Vendor & AI Act Due Diligence Gate (22 nodes: 16 operational + 6 Sticky Notes)**
+   - Triggered by a native **n8n Intake Form** (`Vendor Domain`, `Requester Email`, `Processes EU Personal Data?`, `Business Justification`).
+   - Normalizes and validates the hostname (invalid domains notify the requester automatically), then calls SubprocRadar's public MCP endpoint (`POST /mcp` → `audit_vendor_portfolio`, **zero API key required**) with `continueErrorOutput` outage protection alerting SecOps in Slack.
+   - Scores **GDPR Art. 28**, **US-Only transfer**, and **Shadow AI / EU AI Act** exposure (0–100) and routes via a 3-way **Switch**: **High Risk (≥60)** → Slack + DPO Gmail escalation brief; **Conditional Review (30–59)** → Slack approval request; **Auto-Approve (<30)** → requester confirmation email.
+   - Logs every procurement decision to a sanitized 12-column **Google Sheets** register (`Procurement_Gate_Log`).
+
 ---
 
 ## n8n Creator Hub Submission Copy
