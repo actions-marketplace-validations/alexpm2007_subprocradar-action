@@ -1,0 +1,777 @@
+{
+  "name": "SubprocRadar: Pre-Purchase SaaS Vendor & AI Act Due Diligence Gate",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## SubprocRadar — Pre-Purchase SaaS & AI Act Gate\n\nAutomates vendor procurement due diligence before signing a new SaaS contract:\n- Collects vendor domain & PII scope via a native **n8n Intake Form**\n- Calls SubprocRadar's public **MCP endpoint** (`/mcp` → `audit_vendor_portfolio`, **no API key needed**)\n- Scores **GDPR Art. 28**, **US-Only transfers**, and **Shadow AI / EU AI Act** risk (0–100)\n- Routes outcomes: **High Risk** → Slack + DPO Gmail escalation | **Medium** → Slack review | **Low** → Auto-approval email\n- Logs every decision to a 12-column **Google Sheets** register\n\n### Setup Steps\n1. Connect **Slack**, **Gmail**, and **Google Sheets** OAuth2.\n2. Pick your **Security/DPO Slack channel** and **Procurement_Gate_Log** sheet (columns: `submitted_at`, `vendor_domain`, `requester_email`, `handles_eu_pii`, `decision`, `risk_score`, `total_subprocessors`, `ai_vendor_count`, `us_only_count`, `eu_capable_count`, `summary_reason`, `source_url`).\n3. Activate the workflow and share the **Form Trigger** URL with Procurement.",
+        "height": 860,
+        "width": 500,
+        "color": 7
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000001",
+      "name": "Sticky Note — Overview & Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Procurement Intake & Domain Normalization\nCaptures vendor domain, requester email, and EU/PII scope, stripping URLs to a clean hostname.",
+        "height": 480,
+        "width": 860,
+        "color": 4
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000002",
+      "name": "Sticky Note — 1. Intake & Validation",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Live SubprocRadar MCP Audit & EU AI Act Scoring\nZero-auth POST to `/mcp` (`get_company_backend_stack`) with `continueErrorOutput`. Computes a 0–100 risk score and routes to 3 approval tiers.",
+        "height": 480,
+        "width": 900,
+        "color": 5
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000003",
+      "name": "Sticky Note — 2. Live MCP Audit & Scoring",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        920,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Tiered Approval Routing (Slack + Gmail)\n- **Escalate:** Slack alert + DPO HTML brief\n- **Review:** Slack approval request\n- **Approve:** Requester confirmation email",
+        "height": 720,
+        "width": 720,
+        "color": 6
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000004",
+      "name": "Sticky Note — 3. Tiered Approval Routing",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1880,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 4. Audit Register (Google Sheets)\nSanitizes all 12 compliance columns before appending to `Procurement_Gate_Log`.",
+        "height": 420,
+        "width": 720,
+        "color": 2
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000005",
+      "name": "Sticky Note — 4. Procurement Register",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1880,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 5. Invalid Input & MCP Outage Guard\nNotifies requester on malformed domains and alerts SecOps in Slack if the MCP call fails.",
+        "height": 420,
+        "width": 1820,
+        "color": 3
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000006",
+      "name": "Sticky Note — 5. Error & Invalid Input Guard",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "formTitle": "SaaS Vendor Security & AI Act Intake",
+        "formDescription": "Submit a new SaaS vendor domain to run an automated GDPR Art. 28, US-Only transfer, and Shadow AI subprocessor check before purchase.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Vendor Domain",
+              "placeholder": "e.g. notion.so",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Requester Email",
+              "fieldType": "email",
+              "placeholder": "buyer@example.com",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Processes EU Personal Data?",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Yes - PII / Customer Data"
+                  },
+                  {
+                    "option": "Internal Only - Limited Data"
+                  },
+                  {
+                    "option": "No Personal Data"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Business Justification",
+              "fieldType": "textarea",
+              "placeholder": "Why do we need this vendor?"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000101",
+      "name": "Vendor Intake Form Trigger",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.2,
+      "position": [
+        60,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\nconst rawDomain = String(item['Vendor Domain'] || '').trim().toLowerCase();\nconst cleaned = rawDomain.replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split('/')[0].split('?')[0].trim();\nconst isValid = /^[a-z0-9-]+(\\.[a-z0-9-]+)+$/.test(cleaned);\nconst requesterEmail = String(item['Requester Email'] || '').trim();\nconst piiScope = String(item['Processes EU Personal Data?'] || 'Unknown');\nconst justification = String(item['Business Justification'] || '').trim();\nreturn [{\n  json: {\n    submitted_at: new Date().toISOString(),\n    raw_domain: rawDomain,\n    vendor_domain: cleaned,\n    is_valid_domain: isValid,\n    requester_email: requesterEmail,\n    handles_eu_pii: piiScope,\n    justification,\n  }\n}];"
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000102",
+      "name": "Normalize Intake Request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000201",
+              "leftValue": "={{ $json.is_valid_domain }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000103",
+      "name": "Valid Domain?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        580,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000202",
+              "name": "message",
+              "value": "=Submitted domain \"{{ $json.raw_domain }}\" is not a valid hostname. Please resubmit using a bare domain such as notion.so.",
+              "type": "string"
+            },
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000203",
+              "name": "requester_email",
+              "value": "={{ $json.requester_email }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000104",
+      "name": "Format Invalid Domain Reply",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        320,
+        830
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.requester_email }}",
+        "subject": "Action Required: Invalid vendor domain in procurement request",
+        "emailType": "html",
+        "message": "<p>Hi,</p><p>{{ $json.message }}</p><p>Please resubmit the Vendor Intake Form with a valid domain.</p>",
+        "options": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000105",
+      "name": "Notify Requester Invalid Input",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        620,
+        830
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://subproc-radar.pages.dev/mcp",
+        "authentication": "none",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json, text/event-stream"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ jsonrpc: \"2.0\", id: 1, method: \"tools/call\", params: { name: \"audit_vendor_portfolio\", arguments: { domains: [$json.vendor_domain] } } }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000106",
+      "name": "Fetch Live Stack (SubprocRadar MCP)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        980,
+        310
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000204",
+              "name": "alert_text",
+              "value": "=SubprocRadar MCP check failed for {{ $(\"Normalize Intake Request\").first().json.vendor_domain }}: {{ $json.error?.message || \"HTTP error\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000107",
+      "name": "Format MCP Outage Alert",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        980,
+        830
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "name"
+        },
+        "text": "=⚠️ *[SubprocRadar Gate]* {{ $json.alert_text }}",
+        "otherOptions": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000108",
+      "name": "Notify SecOps on MCP Error",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1280,
+        830
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const intake = $('Normalize Intake Request').first().json;\nconst resp = $input.first().json;\nconst rawText = resp?.result?.content?.[0]?.text || '';\nlet parsed = {};\ntry { parsed = JSON.parse(rawText); } catch { parsed = {}; }\n\nconst entry = (parsed.vendors || parsed.results || parsed.companies || [])[0] || {};\nconst total = Number(entry.totalSubprocessors ?? entry.subprocessorCount ?? 0);\nconst aiCount = Number(entry.aiVendorCount ?? (Array.isArray(entry.aiVendors) ? entry.aiVendors.length : 0));\nconst usOnly = Number(entry.usOnlyCount ?? entry.usCount ?? 0);\nconst euCapable = Number(entry.euCapableCount ?? entry.euCount ?? 0);\nconst sourceUrl = String(entry.sourceUrl || entry.profileUrl || ('https://subproc-radar.pages.dev/check/?domains=' + encodeURIComponent(intake.vendor_domain)));\n\nlet score = 0;\nconst reasons = [];\nif (intake.handles_eu_pii.startsWith('Yes')) { score += 20; reasons.push('processes EU PII'); }\nif (aiCount >= 3) { score += 35; reasons.push(aiCount + ' AI/ML subprocessors (AI Act review)'); }\nelse if (aiCount >= 1) { score += 20; reasons.push(aiCount + ' AI/ML subprocessor(s)'); }\nif (usOnly > 0 && euCapable === 0) { score += 30; reasons.push('US-only transfers with 0 EU-capable rows'); }\nelse if (usOnly > 0) { score += 15; reasons.push(usOnly + ' US-only subprocessor(s)'); }\nif (total === 0) { score += 25; reasons.push('no public subprocessor list indexed (manual DPA check needed)'); }\nscore = Math.min(100, score);\n\nlet decision = 'AUTO_APPROVE';\nif (score >= 60) decision = 'ESCALATE_HIGH_RISK';\nelse if (score >= 30) decision = 'CONDITIONAL_REVIEW';\n\nreturn [{\n  json: {\n    submitted_at: intake.submitted_at,\n    vendor_domain: intake.vendor_domain,\n    requester_email: intake.requester_email,\n    handles_eu_pii: intake.handles_eu_pii,\n    justification: intake.justification,\n    decision,\n    risk_score: score,\n    total_subprocessors: total,\n    ai_vendor_count: aiCount,\n    us_only_count: usOnly,\n    eu_capable_count: euCapable,\n    summary_reason: reasons.join('; ') || 'low exposure',\n    source_url: sourceUrl,\n  }\n}];"
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000109",
+      "name": "Score EU AI Act & GDPR Risk",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1260,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d7b4c2e1-6a8f-49d3-b251-000000000205",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "ESCALATE_HIGH_RISK",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Escalate"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d7b4c2e1-6a8f-49d3-b251-000000000206",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "CONDITIONAL_REVIEW",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Review"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "d7b4c2e1-6a8f-49d3-b251-000000000207",
+                    "leftValue": "={{ $json.decision }}",
+                    "rightValue": "AUTO_APPROVE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Approve"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000110",
+      "name": "Route by Approval Decision",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1540,
+        310
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "name"
+        },
+        "text": "=🚨 *[HIGH RISK — DPO Escalation]* `{{ $json.vendor_domain }}` scored *{{ $json.risk_score }}/100*\n• AI/ML vendors: {{ $json.ai_vendor_count }} | US-Only: {{ $json.us_only_count }} | EU-Capable: {{ $json.eu_capable_count }}\n• Reason: {{ $json.summary_reason }}\n• Requester: {{ $json.requester_email }}\n• Evidence: {{ $json.source_url }}",
+        "otherOptions": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000111",
+      "name": "Post High-Risk Escalation to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1940,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "",
+        "subject": "=DPO Review Required: {{ $json.vendor_domain }} (Risk {{ $json.risk_score }}/100)",
+        "emailType": "html",
+        "message": "=<h2>Pre-Purchase Vendor Escalation</h2><p><strong>Vendor:</strong> {{ $json.vendor_domain }}<br><strong>Requester:</strong> {{ $json.requester_email }}<br><strong>EU PII Scope:</strong> {{ $json.handles_eu_pii }}<br><strong>Risk Score:</strong> {{ $json.risk_score }}/100</p><p><strong>Subprocessors:</strong> {{ $json.total_subprocessors }} total | {{ $json.ai_vendor_count }} AI/ML | {{ $json.us_only_count }} US-Only | {{ $json.eu_capable_count }} EU-Capable</p><p><strong>Findings:</strong> {{ $json.summary_reason }}</p><p><a href=\"{{ $json.source_url }}\">Open SubprocRadar Evidence Report</a></p>",
+        "options": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000112",
+      "name": "Send DPO Escalation Brief",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        2220,
+        290
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "name"
+        },
+        "text": "=🟡 *[Conditional Review]* `{{ $json.vendor_domain }}` scored *{{ $json.risk_score }}/100*\n• Reason: {{ $json.summary_reason }}\n• Requester: {{ $json.requester_email }}\n• Evidence: {{ $json.source_url }}",
+        "otherOptions": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000113",
+      "name": "Post Review Request to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1940,
+        450
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "sendTo": "={{ $json.requester_email }}",
+        "subject": "=Vendor Pre-Approved: {{ $json.vendor_domain }} (Risk {{ $json.risk_score }}/100)",
+        "emailType": "html",
+        "message": "=<h2>Low-Risk Vendor Pre-Approved</h2><p><strong>{{ $json.vendor_domain }}</strong> passed the automated SubprocRadar GDPR &amp; AI Act check with score <strong>{{ $json.risk_score }}/100</strong>.</p><p>Total subprocessors: {{ $json.total_subprocessors }} | AI/ML: {{ $json.ai_vendor_count }} | US-Only: {{ $json.us_only_count }}.</p><p><a href=\"{{ $json.source_url }}\">View Evidence Snapshot</a></p>",
+        "options": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000114",
+      "name": "Send Requester Approval Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        1940,
+        610
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000208",
+              "name": "submitted_at",
+              "value": "={{ $json.submitted_at }}",
+              "type": "string"
+            },
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000209",
+              "name": "vendor_domain",
+              "value": "={{ $json.vendor_domain }}",
+              "type": "string"
+            },
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000210",
+              "name": "requester_email",
+              "value": "={{ $json.requester_email }}",
+              "type": "string"
+            },
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000211",
+              "name": "handles_eu_pii",
+              "value": "={{ $json.handles_eu_pii }}",
+              "type": "string"
+            },
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000212",
+              "name": "decision",
+              "value": "={{ $json.decision }}",
+              "type": "string"
+            },
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000213",
+              "name": "risk_score",
+              "value": "={{ $json.risk_score }}",
+              "type": "number"
+            },
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000214",
+              "name": "total_subprocessors",
+              "value": "={{ $json.total_subprocessors }}",
+              "type": "number"
+            },
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000215",
+              "name": "ai_vendor_count",
+              "value": "={{ $json.ai_vendor_count }}",
+              "type": "number"
+            },
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000216",
+              "name": "us_only_count",
+              "value": "={{ $json.us_only_count }}",
+              "type": "number"
+            },
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000217",
+              "name": "eu_capable_count",
+              "value": "={{ $json.eu_capable_count }}",
+              "type": "number"
+            },
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000218",
+              "name": "summary_reason",
+              "value": "={{ $json.summary_reason }}",
+              "type": "string"
+            },
+            {
+              "id": "d7b4c2e1-6a8f-49d3-b251-000000000219",
+              "name": "source_url",
+              "value": "={{ $json.source_url }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000115",
+      "name": "Sanitize Procurement Log Row",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1940,
+        1060
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Procurement_Gate_Log",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {}
+        },
+        "options": {}
+      },
+      "id": "d7b4c2e1-6a8f-49d3-b251-000000000116",
+      "name": "Log Decision to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2220,
+        1060
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Vendor Intake Form Trigger": {
+      "main": [
+        [
+          {
+            "node": "Normalize Intake Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Intake Request": {
+      "main": [
+        [
+          {
+            "node": "Valid Domain?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Valid Domain?": {
+      "main": [
+        [
+          {
+            "node": "Fetch Live Stack (SubprocRadar MCP)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Invalid Domain Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Invalid Domain Reply": {
+      "main": [
+        [
+          {
+            "node": "Notify Requester Invalid Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Live Stack (SubprocRadar MCP)": {
+      "main": [
+        [
+          {
+            "node": "Score EU AI Act & GDPR Risk",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format MCP Outage Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format MCP Outage Alert": {
+      "main": [
+        [
+          {
+            "node": "Notify SecOps on MCP Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Score EU AI Act & GDPR Risk": {
+      "main": [
+        [
+          {
+            "node": "Route by Approval Decision",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Sanitize Procurement Log Row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route by Approval Decision": {
+      "main": [
+        [
+          {
+            "node": "Post High-Risk Escalation to Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send DPO Escalation Brief",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Post Review Request to Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send Requester Approval Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sanitize Procurement Log Row": {
+      "main": [
+        [
+          {
+            "node": "Log Decision to Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "instanceId": ""
+  }
+}
